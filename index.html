@@ -150,33 +150,46 @@ html, body {
 #powerTrack { width: 120px; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.16); overflow: hidden; }
 #powerFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff3b00, #fcd116); }
 
-/* CENTER BANNER */
+/* TOP NOTIFICATION TOAST (DOCKED ABOVE THE MAP — NEVER BLOCKS ARENA) */
 #banner {
-  position: fixed; top: 44%; left: 50%; transform: translate(-50%, -50%) scale(0.92); z-index: 25;
-  pointer-events: none; text-align: center; opacity: 0; transition: all 0.22s ease;
-  padding: 14px 28px; border-radius: 18px; max-width: min(560px, 90vw);
-  background: linear-gradient(145deg, rgba(12, 22, 48, 0.94), rgba(52, 12, 18, 0.94));
-  border: 2px solid var(--ro-yellow);
-  box-shadow: 0 16px 46px rgba(0, 0, 0, 0.78), 0 0 36px rgba(255, 120, 0, 0.42);
+  pointer-events: none; text-align: center;
+  display: none; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px 10px;
+  padding: 5px 16px; border-radius: 999px; max-width: min(620px, 94vw);
+  background: linear-gradient(135deg, rgba(12, 22, 48, 0.92), rgba(52, 12, 18, 0.92));
+  border: 1.5px solid var(--ro-yellow);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.65), 0 0 18px rgba(255, 120, 0, 0.35);
+  backdrop-filter: blur(8px);
 }
-#banner.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#bannerTitle { font-size: clamp(18px, 4.2vw, 36px); font-weight: 950; color: var(--ro-yellow); letter-spacing: 0.06em; }
-#bannerSub { font-size: clamp(11.5px, 2.5vw, 13.5px); font-weight: 700; color: #f4efe6; margin-top: 4px; }
+#banner.on { display: inline-flex; animation: toastIn 0.18s ease-out; }
+#bannerTitle { font-size: clamp(11.5px, 1.8vw, 15px); font-weight: 950; color: var(--ro-yellow); letter-spacing: 0.05em; }
+#bannerSub { font-size: clamp(10px, 1.3vw, 12px); font-weight: 700; color: #f4efe6; opacity: 0.92; }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
-/* FLOATING SCORE POPUPS */
-#popups { position: fixed; inset: 0; pointer-events: none; z-index: 22; overflow: hidden; }
-.popup {
-  position: fixed; transform: translate(-50%, -50%);
-  font-weight: 950; font-size: 16px; color: var(--ro-yellow);
-  text-shadow: 0 2px 8px rgba(0,0,0,0.9), 0 0 12px rgba(255, 110, 0, 0.85);
-  animation: popUp 0.95s ease-out forwards; white-space: nowrap;
+/* TOP SCORE POPUP FEED (OUTSIDE THE MAP) */
+#popups {
+  pointer-events: none;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+  min-height: 0; max-width: 94vw;
 }
-.popup.fire { color: #ff9a2e; font-size: 18px; }
-.popup.viezure { color: #fff27a; font-size: 19px; }
-@keyframes popUp {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
-  25% { opacity: 1; transform: translate(-50%, -95%) scale(1.15); }
-  100% { opacity: 0; transform: translate(-50%, -175%) scale(0.95); }
+.popup {
+  padding: 3px 10px; border-radius: 999px;
+  background: rgba(12, 18, 34, 0.86);
+  border: 1px solid rgba(252, 209, 22, 0.55);
+  font-weight: 900; font-size: 12px; color: var(--ro-yellow);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  animation: topPop 0.9s ease-out forwards; white-space: nowrap;
+}
+.popup.fire { color: #ffad42; border-color: rgba(255, 120, 0, 0.72); }
+.popup.viezure { color: #fff48a; border-color: var(--ro-yellow); background: rgba(58, 14, 14, 0.90); }
+@keyframes topPop {
+  0% { opacity: 0; transform: translateY(-6px) scale(0.9); }
+  16% { opacity: 1; transform: translateY(0) scale(1.03); }
+  78% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-8px) scale(0.95); }
 }
 
 /* MINIMAP */
@@ -439,9 +452,10 @@ body.is-touch #hint { display: none; }
   #btnMobileCam { padding: 6px 10px; font-size: 10px; }
   #btnMobileSprint { width: 68px; height: 68px; font-size: 10.5px; }
   #btnMobileSprint .sp-ico { font-size: 20px; }
-  #banner { padding: 8px 18px; top: 38%; }
-  #bannerTitle { font-size: 19px; }
-  #bannerSub { font-size: 11px; }
+  #banner { padding: 3px 11px; }
+  #bannerTitle { font-size: 11px; }
+  #bannerSub { display: none; }
+  .popup { font-size: 10px; padding: 2px 8px; }
   .card { padding: 12px 16px; max-height: 94dvh; }
   .tricolor-bar { margin-bottom: 6px; height: 4px; }
   .card-badge { margin-bottom: 4px; font-size: 9px; padding: 3px 9px; }
@@ -500,14 +514,14 @@ body.is-touch #hint { display: none; }
     <span id="powerLabel">🔥 FURIE DACICĂ ×2</span>
     <div id="powerTrack"><div id="powerFill"></div></div>
   </div>
-</div>
 
-<div id="banner">
-  <div id="bannerTitle">🔥 DRACONES SE TREZEȘTE! 🔥</div>
-  <div id="bannerSub">Mănâncă Varză, Barză, Viezure și cucerește cetatea ROMÂNIA!</div>
-</div>
+  <div id="banner">
+    <span id="bannerTitle">🔥 DRACONES SE TREZEȘTE! 🔥</span>
+    <span id="bannerSub">Mănâncă Varză, Barză, Viezure și cucerește cetatea ROMÂNIA!</span>
+  </div>
 
-<div id="popups"></div>
+  <div id="popups"></div>
+</div>
 
 <div id="minimapWrap">
   <div id="minimapHeader"><span>⚔️ SARMIZEGETUSA</span><span id="hMode">NIVEL 1</span></div>
@@ -1326,17 +1340,13 @@ body.is-touch #hint { display: none; }
   }
 
   const popupsEl = document.getElementById("popups");
-  const popVec = new THREE.Vector3();
   function showPopup3D(x, y, z, text, cls = "") {
-    popVec.set(x, y, z).project(camera);
-    if (popVec.z > 1) return;
+    while (popupsEl.children.length >= 3) popupsEl.firstChild.remove();
     const el = document.createElement("div");
     el.className = "popup" + (cls ? " " + cls : "");
     el.textContent = text;
-    el.style.left = ((popVec.x * 0.5 + 0.5) * window.innerWidth) + "px";
-    el.style.top  = ((-popVec.y * 0.5 + 0.5) * window.innerHeight) + "px";
     popupsEl.appendChild(el);
-    setTimeout(() => el.remove(), 960);
+    setTimeout(() => el.remove(), 920);
   }
 
   // =========================================================================

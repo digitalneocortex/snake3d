@@ -2132,15 +2132,28 @@ body.is-touch #hint { display: none; }
   }
 
   // =========================================================================
-  // 12. BUCLA PRINCIPALĂ DE ANIMAȚIE 3D
+  // 12. BUCLA PRINCIPALĂ DE ANIMAȚIE 3D (LIMITATĂ LA 30 FPS)
   // =========================================================================
-  let lastNow = performance.now();
+  const TARGET_FPS = 30;
+  const FRAME_MS = 1000 / TARGET_FPS;
+  let lastRender = 0;
+  let fpsCount = 0, fpsWindowStart = performance.now(), measuredFps = 0;
   function tick(now) {
     requestAnimationFrame(tick);
-    let dt = (now - lastNow) / 1000;
-    lastNow = now;
-    if (dt > 0.05) dt = 0.05;
+    if (lastRender === 0) lastRender = now - FRAME_MS;
+    const elapsedMs = now - lastRender;
+    if (elapsedMs < FRAME_MS - 1.5) return;
+    const overshoot = elapsedMs > FRAME_MS ? Math.min(elapsedMs - FRAME_MS, FRAME_MS * 0.45) : 0;
+    lastRender = now - overshoot;
+    let dt = elapsedMs / 1000;
+    if (dt > 0.1) dt = 0.1;
     const t = now / 1000;
+    fpsCount++;
+    if (now - fpsWindowStart >= 1000) {
+      measuredFps = Math.round((fpsCount * 1000) / (now - fpsWindowStart));
+      fpsCount = 0;
+      fpsWindowStart = now;
+    }
 
     if (bannerTimer > 0 && G.state !== "paused") {
       bannerTimer -= dt;
@@ -2247,6 +2260,8 @@ body.is-touch #hint { display: none; }
     dir: { c: G.dir.c, r: G.dir.r },
     particles: particles.length,
     cam: CAMS[camIdx].id,
+    fpsCap: TARGET_FPS,
+    fps: measuredFps,
     errors: window.__errors
   });
   window.__actions = {

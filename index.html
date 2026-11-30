@@ -726,9 +726,11 @@ body.is-touch #hint { display: none; }
   const CZ = (ROWS - 1) / 2;
 
   const CELL = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+  const HARD_BLOCK = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
   const IS_PLINTH = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
   const LETTER_AT = Array.from({ length: ROWS }, () => new Int16Array(COLS).fill(-1));
   const letterBlocks = [];
+  const letterCavities = Array.from({ length: 7 }, () => []);
   const letterTotals = new Int16Array(7);
   const letterEaten = new Int16Array(7);
   const letterColRanges = [
@@ -750,8 +752,16 @@ body.is-touch #hint { display: none; }
         letterTotals[li]++;
       } else if (ch === "_") {
         IS_PLINTH[r][c] = 1;
+        let li = -1;
+        for (let k = 0; k < 7; k++) if (c >= letterColRanges[k][0] && c <= letterColRanges[k][1]) { li = k; break; }
+        if (li >= 0) letterCavities[li].push({ c, r, li });
       }
     }
+  }
+  // Sort each letter's cavity cells from interior center outward so progressive hard blocks fill cleanly!
+  for (let li = 0; li < 7; li++) {
+    const cx = letterCenterX[li];
+    letterCavities[li].sort((a, b) => Math.hypot(a.c - cx, a.r - 11) - Math.hypot(b.c - cx, b.r - 11));
   }
   const TOTAL_LETTER_BLOCKS = letterBlocks.length;
 
@@ -1518,7 +1528,10 @@ body.is-touch #hint { display: none; }
     growPending: 0,
     tickAcc: 0,
     headYaw: Math.PI / 2,
-    headWorld: { x: 22, z: 16 }
+    headWorld: { x: 22, z: 16 },
+    victoryPath: [],
+    victoryStepIdx: 0,
+    victoryAcc: 0
   };
 
   const bannerEl = document.getElementById("banner");
@@ -1580,7 +1593,7 @@ body.is-touch #hint { display: none; }
   }
 
   function isCellOccupied(c, r, ignorePreyIdx = -1) {
-    if (CELL[r][c] === 1) return true;
+    if (CELL[r][c] === 1 || HARD_BLOCK[r][c] === 1) return true;
     const li = LETTER_AT[r][c];
     if (li >= 0 && letterBlocks[li].alive) return true;
     for (const s of G.snake) if (s.c === c && s.r === r) return true;
@@ -1631,12 +1644,75 @@ body.is-touch #hint { display: none; }
     ensureSnakeMeshes(len);
   }
 
+  // Progressive Indestructible Stone Blocks inside Letter Cavities (Level 2 = 1/letter, Level 3 = 2/letter, ...)
+  const hardBlockGroup = new THREE.Group();
+  scene.add(hardBlockGroup);
+  const hardBodyGeo = new THREE.BoxGeometry(0.92, 0.78, 0.92);
+  const hardTopGeo  = new THREE.BoxGeometry(0.82, 0.08, 0.82);
+  const hardRimMat  = new THREE.MeshStandardMaterial({ color: 0x5c667d, roughness: 0.65, metalness: 0.32 });
+
+  function rebuildHardBlocksForLevel(lvl) {
+    for (let r = 0; r < ROWS; r++) HARD_BLOCK[r].fill(0);
+    while (hardBlockGroup.children.length) hardBlockGroup.remove(hardBlockGroup.children[0]);
+    const perLetter = Math.max(0, lvl - 1);
+    if (perLetter <= 0) return;
+    for (let li = 0; li < 7; li++) {
+      const cavs = letterCavities[li];
+      const count = Math.min(cavs.length, perLetter);
+      for (let i = 0; i < count; i++) {
+        const { c, r } = cavs[i];
+        HARD_BLOCK[r][c] = 1;
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(hardBodyGeo, wallBodyMat);
+        body.position.y = 0.39; body.castShadow = true; body.receiveShadow = true;
+        const cap = new THREE.Mesh(hardTopGeo, wallTopMat);
+        cap.position.y = 0.80;
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.95), hardRimMat);
+        rim.position.y = 0.78;
+        g.add(body, cap, rim);
+        g.position.set(c, 0, r);
+        hardBlockGroup.add(g);
+      }
+    }
+  }
+
+  function findVictoryPath(sc, sr, tc, tr) {
+    const visited = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+    const prev = Array.from({ length: ROWS }, () => new Array(COLS).fill(null));
+    const q = [{ c: sc, r: sr }];
+    visited[sr][sc] = 1;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let qi = 0;
+    while (qi < q.length) {
+      const cur = q[qi++];
+      if (cur.c === tc && cur.r === tr) break;
+      for (const [dc, dr] of dirs) {
+        const nc = cur.c + dc, nr = cur.r + dr;
+        if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+        if (visited[nr][nc] || CELL[nr][nc] === 1 || HARD_BLOCK[nr][nc] === 1) continue;
+        visited[nr][nc] = 1;
+        prev[nr][nc] = cur;
+        q.push({ c: nc, r: nr });
+      }
+    }
+    if (!visited[tr][tc]) return [];
+    const path = [];
+    let cur = { c: tc, r: tr };
+    while (cur && !(cur.c === sc && cur.r === sr)) {
+      path.push(cur);
+      cur = prev[cur.r][cur.c];
+    }
+    path.reverse();
+    return path;
+  }
+
   function startNewGame() {
     initAudio();
     const cfg = DIFFS[difficulty] || DIFFS.normal;
     G.score = 0; G.level = 1; G.lives = cfg.lives;
     G.eatenVarza = 0; G.eatenBarza = 0; G.eatenViezure = 0;
     G.furyT = 0; G.fireBreathT = 0.7; G.boost = false;
+    rebuildHardBlocksForLevel(1);
     restoreAllLetters();
     resetSnakeAtSafeSpawn(7);
     preyItems.forEach(placePrey);
@@ -1649,16 +1725,59 @@ body.is-touch #hint { display: none; }
     updateHUD();
   }
 
-  function startNextLevel() {
+  function beginLevelClearCinematic() {
+    G.state = "level_clear";
+    G.victoryAcc = 0;
+    G.victoryStepIdx = 0;
+    G.boost = false;
+    playDacianHorn();
+    playFireBreathSFX(true);
+    triggerDracoFire(1.8, true);
+    spawnTricolorBurst(CX, 1.8, CZ, 0xfcd116, 36);
+    showBanner("🏆 CETATEA CUCERITĂ! DRACO PLEACĂ PRIN PORTAL! 🏆", "Se pregătește Nivelul " + (G.level + 1) + "...", 5.5);
+
+    const h = G.snake[0];
+    // 1. Celebratory stroll waypoint across the arena, then straight into East or West Dacian Portal!
+    const goEast = h.c < CX;
+    const wpC = goEast ? 30 : 14;
+    const wpR = h.r < CZ ? 16 : 6;
+    const portalC = goEast ? COLS - 1 : 0;
+    const portalR = 11;
+    const exitDc = goEast ? 1 : -1;
+
+    const leg1 = findVictoryPath(h.c, h.r, wpC, wpR);
+    const leg2Start = leg1.length ? leg1[leg1.length - 1] : { c: h.c, r: h.r };
+    const leg2 = findVictoryPath(leg2Start.c, leg2Start.r, portalC, portalR);
+    const full = [...leg1, ...leg2];
+    // Append straight exit steps THROUGH the glowing Dacian portal ring until tail vanishes!
+    const exitLen = G.snake.length + 2;
+    for (let k = 1; k <= exitLen; k++) {
+      full.push({ c: portalC + exitDc * k, r: portalR, portalExit: true, portalC, portalR });
+    }
+    G.victoryPath = full;
+  }
+
+  function finishLevelClearAndStartNext() {
     G.level++;
     G.furyT = Math.max(G.furyT, 6);
+    rebuildHardBlocksForLevel(G.level);
     restoreAllLetters();
     resetSnakeAtSafeSpawn(Math.min(10, G.snake.length));
     preyItems.forEach(placePrey);
+    G.state = "playing";
     playDacianHorn();
-    triggerDracoFire(1.3, true);
-    showBanner("🏆 CETATEA CUCERITĂ! NIVEL " + G.level + " 🏆", "ROMÂNIA renaște din foc! +500 puncte glorie!", 2.5);
+    triggerDracoFire(1.2, true);
+    const blkCount = G.level - 1;
+    showBanner(
+      "⚔️ NIVEL " + G.level + " — CETATEA SE ÎNTĂREȘTE! ⚔️",
+      blkCount + (blkCount === 1 ? " bloc dur" : " blocuri dure") + " de piatră în găurile literelor!",
+      2.6
+    );
     updateHUD();
+  }
+
+  function startNextLevel() {
+    beginLevelClearCinematic();
   }
 
   function togglePause() {
@@ -2002,6 +2121,7 @@ body.is-touch #hint { display: none; }
     const head = G.snake[0];
     const nxt = stepCellWrapped(head.c, head.r, G.dir.c, G.dir.r);
     if (CELL[nxt.r][nxt.c] === 1) { handleCrash("Zid de cetate"); return; }
+    if (HARD_BLOCK[nxt.r][nxt.c] === 1) { handleCrash("Bloc dur de piatră"); return; }
 
     // Self collision check (ignore tail tip if not growing)
     const checkLen = G.growPending > 0 ? G.snake.length : G.snake.length - 1;
@@ -2109,8 +2229,12 @@ body.is-touch #hint { display: none; }
     while (dy < -Math.PI) dy += Math.PI * 2;
     G.headYaw += dy * Math.min(1, dt * 16);
 
+    const isVictory = G.state === "level_clear";
+    const headInside = hx >= -0.45 && hx <= COLS - 0.55 && hz >= -0.45 && hz <= ROWS - 0.55;
+    headGrp.visible = !isVictory || headInside;
     headGrp.position.set(hx, 0.56 + Math.sin(t * 7) * 0.04, hz);
     headGrp.rotation.y = G.headYaw;
+    dracoBronzeMat.emissiveIntensity = isVictory ? (Math.sin(t * 18) > 0 ? 0.95 : 0.30) : 0.36;
 
     // Articulated Wolf Jaw opens wide & Volumetric 3D Flame Jet erupts from Draco's jaws!
     const firing = G.fireBreathT > 0;
@@ -2137,24 +2261,30 @@ body.is-touch #hint { display: none; }
       dracoFlameJet.visible = false;
     }
 
-    // Position flowing Tricolor Draco body segments
-    let lastX = hx, lastZ = hz, prevX = hx, prevZ = hz;
+    // Position flowing Tricolor Draco body segments (with intermittent shining glow during level_clear!)
+    let lastX = hx, lastZ = hz, prevX = hx, prevZ = hz, tailInside = headInside;
     for (let i = 1; i < bodyPool.length; i++) {
       const m = bodyPool[i];
       if (i < G.snake.length) {
-        m.visible = true;
         const p0 = G.prevSnake[Math.min(i, G.prevSnake.length - 1)] || G.snake[i];
         const p1 = G.snake[i];
         const sx = interpCoord(p0.c, p1.c, alpha, COLS);
         const sz = interpCoord(p0.r, p1.r, alpha, ROWS);
+        const segInside = sx >= -0.45 && sx <= COLS - 0.55 && sz >= -0.45 && sz <= ROWS - 0.55;
+        m.visible = !isVictory || segInside;
         const wave = Math.sin(t * 8 - i * 0.6) * 0.06;
         const taper = Math.max(0.54, 1.02 - (i / Math.max(10, G.snake.length)) * 0.42);
+        const flashOn = isVictory && (Math.sin(t * 22 - i * 0.75) > 0.05);
+        if (m.children[0] && m.children[0].material) {
+          m.children[0].material.emissiveIntensity = isVictory ? (flashOn ? 1.65 : 0.14) : 0.22;
+        }
         m.position.set(sx, 0.44 + Math.abs(wave), sz);
-        m.scale.setScalar(taper);
+        m.scale.setScalar(taper * (flashOn ? 1.12 : 1.0));
         const ang = Math.atan2(prevX - sx, prevZ - sz);
         m.rotation.y = ang;
         prevX = sx; prevZ = sz;
         lastX = sx; lastZ = sz;
+        tailInside = segInside;
       } else {
         m.visible = false;
       }
@@ -2163,6 +2293,7 @@ body.is-touch #hint { display: none; }
     if (bodyPool[0]) bodyPool[0].visible = false;
 
     // Fluttering Romanian Tricolor Banner Ribbons at tail tip!
+    tailRibbonGrp.visible = !isVictory || tailInside;
     tailRibbonGrp.position.set(lastX, 0.16, lastZ);
     const tailSeg = G.snake[G.snake.length - 1], beforeTail = G.snake[Math.max(0, G.snake.length - 2)];
     tailRibbonGrp.rotation.y = Math.atan2(beforeTail.c - tailSeg.c, beforeTail.r - tailSeg.r);
@@ -2197,6 +2328,11 @@ body.is-touch #hint { display: none; }
       if (!b.alive) continue;
       mmCtx.fillStyle = b.li < 2 ? "#2a6bff" : (b.li < 5 ? "#fcd116" : "#ff3b52");
       mmCtx.fillRect(b.c * mw, b.r * mh, mw, mh);
+    }
+    // Indestructible stone hard blocks inside letter cavities (Level 2+)
+    mmCtx.fillStyle = "#525e7a";
+    for (let r = 8; r <= 14; r++) for (let c = 1; c < COLS - 1; c++) {
+      if (HARD_BLOCK[r][c] === 1) mmCtx.fillRect(c * mw, r * mh, mw, mh);
     }
     // Live Prey dots (Varză green, Barză white-red, Viezure gold, Soare orange)
     for (const pr of preyItems) {
@@ -2255,6 +2391,39 @@ body.is-touch #hint { display: none; }
         snakeTick();
       }
       renderDracoVisuals(Math.min(1, G.tickAcc / stepDur), dt, t);
+    } else if (G.state === "level_clear") {
+      // Celebratory victory stroll -> exit through Dacian Sun Portal with shimmering scales!
+      const vStepDur = 0.085;
+      G.victoryAcc += dt;
+      while (G.victoryAcc >= vStepDur && G.state === "level_clear") {
+        G.victoryAcc -= vStepDur;
+        if (G.victoryStepIdx < G.victoryPath.length) {
+          const nxt = G.victoryPath[G.victoryStepIdx++];
+          G.prevSnake = G.snake.map(s => ({ c: s.c, r: s.r }));
+          const curH = G.snake[0];
+          const dc = Math.sign(nxt.c - curH.c), dr = Math.sign(nxt.r - curH.r);
+          if (dc || dr) G.dir = { c: dc, r: dr };
+          G.snake.unshift({ c: nxt.c, r: nxt.r });
+          G.snake.pop();
+          if (G.victoryStepIdx % 5 === 0 && !nxt.portalExit) {
+            triggerDracoFire(0.45, false);
+            spawnTricolorBurst(nxt.c, 0.85, nxt.r, 0xfcd116, 8);
+          }
+          if (nxt.portalExit) {
+            spawnTricolorBurst(nxt.portalC, 0.75, nxt.portalR, 0xfcd116, 10);
+            if (G.victoryStepIdx === G.victoryPath.length - G.snake.length) {
+              tone(320, 680, 0.25, 0.12, "sine");
+              showPopup3D(nxt.portalC, 1.3, nxt.portalR, "⚡ PORTAL DACIC → NIVEL " + (G.level + 1) + "!", "viezure");
+            }
+          }
+        } else {
+          finishLevelClearAndStartNext();
+          break;
+        }
+      }
+      if (G.state === "level_clear") {
+        renderDracoVisuals(Math.min(1, G.victoryAcc / vStepDur), dt, t);
+      }
     } else if (G.state === "respawn") {
       G.respawnT -= dt;
       if (G.respawnT <= 0) {
@@ -2341,6 +2510,8 @@ body.is-touch #hint { display: none; }
     dir: { c: G.dir.c, r: G.dir.r },
     particles: particles.length,
     cam: CAMS[camIdx].id,
+    level: G.level,
+    hardBlocks: hardBlockGroup.children.length,
     fpsCap: TARGET_FPS,
     fps: measuredFps,
     errors: window.__errors
@@ -2354,7 +2525,9 @@ body.is-touch #hint { display: none; }
       const h = G.snake[0];
       pr.c = h.c + G.dir.c; pr.r = h.r + G.dir.r; pr.mesh.position.set(pr.c, 0, pr.r);
     },
-    triggerFire: () => triggerDracoFire(1.5, true)
+    triggerFire: () => triggerDracoFire(1.5, true),
+    testLevelClear: () => beginLevelClearCinematic(),
+    setLevel: lvl => { G.level = lvl; rebuildHardBlocksForLevel(lvl); restoreAllLetters(); updateHUD(); }
   };
 
   requestAnimationFrame(tick);

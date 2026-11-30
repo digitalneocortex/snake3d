@@ -1244,43 +1244,49 @@ body.is-touch #hint { display: none; }
   // =========================================================================
   const preyItems = []; // { type: 'varza'|'barza'|'viezure'|'soare', c, r, mesh, alive, phase }
 
-  // WILDCARD 3D: DACUL RĂZBOINIC (aleargă aleatoriu pe hartă spre final -> +1 SCUT!)
+  // WILDCARD 3D: LEGIONARUL ROMAN (aleargă aleatoriu pe hartă spre final -> +1 SCUT!)
   function buildDacWarriorMesh() {
     const g = new THREE.Group();
-    const tunicMat  = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.55 });
-    const beltMat   = new THREE.MeshStandardMaterial({ color: 0x5c3618, roughness: 0.7 });
+    const redMat    = new THREE.MeshStandardMaterial({ color: 0xc81422, emissive: 0x4a040a, emissiveIntensity: 0.35, roughness: 0.45 });
+    const armorMat  = new THREE.MeshStandardMaterial({ color: 0xcfd8e6, metalness: 0.82, roughness: 0.24 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x4b5568, metalness: 0.7, roughness: 0.35 });
     const skinMat   = new THREE.MeshStandardMaterial({ color: 0xf2c29b, roughness: 0.5 });
-    const beardMat  = new THREE.MeshStandardMaterial({ color: 0x3b2616, roughness: 0.75 });
-    const capMat    = new THREE.MeshStandardMaterial({ color: 0xce1126, emissive: 0x4a040c, emissiveIntensity: 0.35, roughness: 0.45 });
-    const shieldMat = new THREE.MeshStandardMaterial({ color: 0x0038a8, emissive: 0x00184a, emissiveIntensity: 0.35, metalness: 0.35, roughness: 0.4 });
-    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfcd116, emissive: 0x6b4a00, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.22 });
-    const bladeMat  = new THREE.MeshStandardMaterial({ color: 0xd8e4f5, metalness: 0.85, roughness: 0.2 });
+    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfcd116, emissive: 0x6b4a00, emissiveIntensity: 0.42, metalness: 0.85, roughness: 0.2 });
+    const woodMat   = new THREE.MeshStandardMaterial({ color: 0x6b3e1e, roughness: 0.72 });
 
-    // Running legs
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.36, 7), beltMat);
+    // Running legs + Roman sandals/greaves
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.36, 7), skinMat);
     legL.position.set(-0.09, 0.18, 0);
-    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.36, 7), beltMat);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.36, 7), skinMat);
     legR.position.set(0.09, 0.18, 0);
-    // White Dacian tunic + leather belt
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.44, 10), tunicMat);
-    torso.position.y = 0.52; torso.castShadow = true;
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 10), beltMat);
-    belt.position.y = 0.42;
-    // Head + Beard + Red Dacian Pileus Cap!
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), skinMat);
-    head.position.y = 0.88; head.castShadow = true;
-    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.18, 8), beardMat);
-    beard.rotation.x = Math.PI; beard.position.set(0, 0.77, 0.07);
-    const capBase = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.34, 9), capMat);
-    capBase.position.set(0, 1.07, -0.02); capBase.rotation.x = 0.28;
-    // Round Dacian Shield on left side (Blue + Golden Sun Boss!)
-    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 14), shieldMat);
-    shield.rotation.z = Math.PI / 2; shield.position.set(-0.26, 0.56, 0.06);
-    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), goldMat);
-    boss.position.set(-0.29, 0.56, 0.06);
-    // Curved Dacian Falx sword on right side
-    const falx = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.44, 0.08), bladeMat);
-    falx.position.set(0.25, 0.68, 0.14); falx.rotation.x = 0.45;
+    // Red Roman tunic skirt + Silver Lorica Segmentata armor chest!
+    const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.24, 10), redMat);
+    tunic.position.y = 0.38;
+    const armor = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.19, 0.34, 10), armorMat);
+    armor.position.y = 0.60; armor.castShadow = true;
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 10), goldMat);
+    belt.position.y = 0.45;
+    // Head + Gleaming Steel Roman Galea Helmet + Iconic Crimson Plume Crest (Crista)!
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), skinMat);
+    head.position.y = 0.90;
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
+    helmet.position.y = 0.92; helmet.castShadow = true;
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.36), redMat);
+    crest.position.set(0, 1.14, -0.02);
+    const crestTrim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.26), goldMat);
+    crestTrim.position.set(0, 1.04, -0.02);
+    // Iconic Rectangular Roman Scutum Shield (Red + Gold Trim & Boss!) on left side
+    const scutum = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.38), redMat);
+    scutum.position.set(-0.27, 0.56, 0.06); scutum.castShadow = true;
+    const scutumRim = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.60, 0.42), goldMat);
+    scutumRim.position.set(-0.265, 0.56, 0.06);
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), goldMat);
+    boss.position.set(-0.31, 0.56, 0.06);
+    // Roman Pilum Spear on right side
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.78, 6), woodMat);
+    shaft.position.set(0.26, 0.66, 0.14); shaft.rotation.x = 0.55;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.20, 6), darkMetal);
+    tip.position.set(0.26, 0.98, 0.36); tip.rotation.x = 0.55;
     // Pulsing Golden-Cyan Beacon Ring underneath so player spots the wildcard immediately!
     const aura = new THREE.Mesh(
       new THREE.RingGeometry(0.42, 0.58, 24),
@@ -1288,8 +1294,8 @@ body.is-touch #hint { display: none; }
     );
     aura.rotation.x = -Math.PI / 2; aura.position.y = 0.05;
 
-    g.add(legL, legR, torso, belt, head, beard, capBase, shield, boss, falx, aura);
-    g.scale.setScalar(1.12);
+    g.add(legL, legR, tunic, armor, belt, head, helmet, crest, crestTrim, scutumRim, scutum, boss, shaft, tip, aura);
+    g.scale.setScalar(1.14);
     g.userData = { legL, legR, aura };
     g.visible = false;
     scene.add(g);
@@ -1797,7 +1803,7 @@ body.is-touch #hint { display: none; }
       G.dacSpawnedThisLevel = true;
       playDacianHorn();
       spawnTricolorBurst(c, 0.9, r, 0x00f0ff, 22);
-      showBanner("🛡️ DACUL RĂZBOINIC A APĂRUT! 🛡️", "Prinde-l înainte să fugă pentru +1 SCUT!", 2.4);
+      showBanner("🛡️ LEGIONARUL ROMAN A APĂRUT! 🛡️", "Prinde-l înainte să fugă pentru +1 SCUT!", 2.4);
       return true;
     }
     return false;
@@ -1811,8 +1817,8 @@ body.is-touch #hint { display: none; }
     playFireBreathSFX(true);
     triggerDracoFire(1.35, true);
     spawnTricolorBurst(cx, 0.9, cz, 0x00f0ff, 30);
-    addScore(150, cx, cz, "🛡️ DAC PRINS! +1 SCUT!", "viezure");
-    showBanner("🛡️ +1 SCUT DACIC CÂȘTIGAT! 🛡️", "Ai prins Dacul Războinic! Scuturi: " + G.lives, 2.0);
+    addScore(150, cx, cz, "🛡️ LEGIONAR PRINS! +1 SCUT!", "viezure");
+    showBanner("🛡️ +1 SCUT DACIC CÂȘTIGAT! 🛡️", "Ai prins Legionarul Roman! Scuturi: " + G.lives, 2.0);
     updateHUD();
   }
 
@@ -1822,7 +1828,7 @@ body.is-touch #hint { display: none; }
     if (dacWildcard.ttl <= 0) {
       spawnTricolorBurst(dacWildcard.x, 0.7, dacWildcard.z, 0x00f0ff, 14);
       despawnDacWildcard();
-      showPopup3D(CX, 1.4, CZ, "🛡️ Dacul Războinic a scăpat!", "fire");
+      showPopup3D(CX, 1.4, CZ, "🛡️ Legionarul Roman a scăpat!", "fire");
       return;
     }
     const sp = 5.4;
